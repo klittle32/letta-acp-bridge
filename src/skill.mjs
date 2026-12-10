@@ -5,17 +5,36 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 function messageWrapperSource(messageModuleUrl) {
   return `#!/usr/bin/env node
 
+import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sendMessage } from ${JSON.stringify(messageModuleUrl)};
 
 const skillPath = realpathSync(dirname(dirname(fileURLToPath(import.meta.url))));
 process.env.LETTA_ACP_BRIDGE_SKILL_PATH = skillPath;
+const args = process.argv.slice(2);
+
+async function main() {
+  // Windows package managers expose batch shims. Load the module directly so
+  // message arguments can stay out of the shell.
+  if (process.platform !== "win32") {
+    const child = spawnSync("letta-acp-bridge", ["message", ...args], { stdio: "inherit" });
+    if (!child.error) {
+      if (child.signal) process.kill(process.pid, child.signal);
+      else process.exitCode = child.status ?? 2;
+      return;
+    }
+    if (child.error.code !== "ENOENT") throw child.error;
+  }
+
+  // Harnesses can invoke the wrapper with Node even when the CLI is off PATH.
+  const { sendMessage } = await import(${JSON.stringify(messageModuleUrl)});
+  const result = await sendMessage(args);
+  if (result?.exitAfterMessage) process.exit(0);
+}
 
 try {
-  const result = await sendMessage(process.argv.slice(2));
-  if (result?.exitAfterMessage) process.exit(0);
+  await main();
 } catch (error) {
   console.error(\`letta-acp-bridge: \${error.message}\`);
   process.exitCode = 2;

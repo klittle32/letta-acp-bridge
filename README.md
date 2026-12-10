@@ -122,7 +122,13 @@ npm install --global letta-acp-bridge
 
 ACPX and `letta-acp` are pinned package dependencies. Ordinary message calls
 resolve those installed dependencies directly and never invoke `npx` or perform
-an implicit download.
+an implicit download. The CLI uses Node.js from the caller's `PATH` and runs
+those dependencies with that same executable.
+
+With mise, launch your harness with mise active or its shims on `PATH`, or run
+the bridge with `mise exec -- letta-acp-bridge`. For a custom ACP server that
+uses Bun, set the server command to `bun` so it resolves through the same
+`PATH`.
 
 Install the bundled harness skill only to an explicit target. Codex 0.150.1 and
 Grok 1.0.8 both discover the standard user-scoped target below:
@@ -255,9 +261,11 @@ when ordering matters.
 
 The package also installs the previous `letta-message` and
 `setup-letta-profile` command names as compatibility entry points. New
-documentation uses `letta-acp-bridge`. Existing copied skills are not changed by
-package installation or upgrades; once a copied skill is explicitly replaced
-with the packaged version, it expects `letta-acp-bridge` on `PATH`.
+documentation uses `letta-acp-bridge`. On macOS and Linux, a newly installed
+skill copy uses the bridge on `PATH` when available. If the command is absent,
+or when running on Windows, the wrapper loads the package that installed it
+directly. To update an older copy, rerun `skill install --force --target` with
+its existing target.
 
 ## Troubleshooting
 

@@ -92,10 +92,11 @@ On success, ordinary stdout contains only the Letta agent's reply; failures
 remain visible on stderr. When transport details are needed for diagnosis, add
 `--verbose` to the same command rather than reconstructing the ACPX invocation.
 
-The message script imports the installed package implementation directly and
-does not require the `letta-acp-bridge` command shim on `PATH`. If a separate
+On macOS and Linux, the installed message wrapper uses `letta-acp-bridge` from
+`PATH` when available. It can also load the package directly, which supports
+Windows and harnesses that invoke the wrapper with Node. If a separate
 profile-list or setup command is unavailable, report that the package CLI is
-not on `PATH`. Do not replace it with `npx` or download another copy implicitly.
+missing from `PATH`. Do not replace it with `npx` or download another copy implicitly.
 
 If ACPX reports that it cannot prepare `~/.acpx/queues` or another path under
 `~/.acpx` because of `EPERM`, the restricted harness is blocking ACPX's queue

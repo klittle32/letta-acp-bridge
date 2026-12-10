@@ -13,14 +13,16 @@ const skill = readFileSync(
   "utf8",
 );
 
-test("release metadata pins ACPX 0.22.0 consistently", () => {
+test("release metadata pins the packaged dependencies consistently", () => {
   assert.equal(packageManifest.version, "0.1.8");
-  assert.equal(packageManifest.dependencies.acpx, "0.22.0");
   assert.equal(packageLock.version, packageManifest.version);
   assert.equal(packageLock.packages[""].version, packageManifest.version);
-  assert.equal(packageLock.packages[""].dependencies.acpx, packageManifest.dependencies.acpx);
-  assert.equal(packageLock.packages["node_modules/acpx"].version, packageManifest.dependencies.acpx);
-  assert.match(pilot, /pins ACPX 0\.22\.0\./);
+  assert.deepEqual(packageLock.packages[""].dependencies, packageManifest.dependencies);
+  for (const [name, version] of Object.entries(packageManifest.dependencies)) {
+    assert.match(version, /^\d+\.\d+\.\d+$/);
+    assert.equal(packageLock.packages[`node_modules/${name}`].version, version);
+  }
+  assert.ok(pilot.includes(`pins ACPX ${packageManifest.dependencies.acpx}.`));
 });
 
 test("README presents the first-use journey in order", () => {

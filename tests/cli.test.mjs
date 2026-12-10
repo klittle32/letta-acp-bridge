@@ -116,6 +116,34 @@ test("installed skill wrapper runs without resolving npm command shims", () => {
   assert.equal(result.stderr, "");
 });
 
+test("installed skill wrapper follows the bridge on PATH", {
+  skip: process.platform === "win32",
+}, () => {
+  const temp = mkdtempSync(join(tmpdir(), "letta-cli-wrapper-path-"));
+  const target = join(temp, "installed-skill");
+  run(["skill", "install", "--target", target]);
+  const bridge = join(temp, "letta-acp-bridge");
+  writeFileSync(bridge, `#!/bin/sh
+printf '%s\\n' "$LETTA_ACP_BRIDGE_SKILL_PATH" "$@"
+IFS= read -r line
+printf '%s\\n' "$line"
+exit 17
+`, { mode: 0o755 });
+
+  const result = spawnSync(process.execPath, [
+    join(target, "scripts", "letta-message"), "--profile", "a profile", "a $(literal)",
+  ], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: temp },
+    input: "forwarded stdin\n",
+  });
+
+  assert.equal(result.status, 17, result.stderr);
+  assert.equal(result.stdout, [
+    realpathSync(target), "message", "--profile", "a profile", "a $(literal)", "forwarded stdin", "",
+  ].join("\n"));
+});
+
 test("installed skill wrapper preserves message error reporting and exit status", () => {
   const temp = mkdtempSync(join(tmpdir(), "letta-cli-wrapper-error-"));
   const target = join(temp, "installed-skill");
@@ -126,7 +154,7 @@ test("installed skill wrapper preserves message error reporting and exit status"
     join(target, "scripts", "letta-message"), "hello",
   ], {
     encoding: "utf8",
-    env: { ...process.env, XDG_CONFIG_HOME: configRoot },
+    env: { ...process.env, PATH: temp, XDG_CONFIG_HOME: configRoot },
   });
 
   assert.equal(result.status, 2);
@@ -191,6 +219,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     encoding: "utf8",
     env: {
       ...process.env,
+      PATH: temp,
       XDG_CONFIG_HOME: configRoot,
       ACPX_STATE_DIR: stateDir,
       ACP_SERVER_TEST_LOG: serverLog,
@@ -245,6 +274,7 @@ appendFileSync(process.env.ACPX_TEST_LOG, process.env.LETTA_ACP_BRIDGE_SKILL_PAT
     execFileSync(process.execPath, [join(harnessTarget, "scripts", "letta-message"), "hello"], {
       env: {
         ...process.env,
+        PATH: temp,
         XDG_CONFIG_HOME: configRoot,
         ACPX_BIN: acpx,
         ACPX_TEST_NODE: process.execPath,
